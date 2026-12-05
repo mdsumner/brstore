@@ -488,11 +488,16 @@ class Store:
         for a in t["arrays"]:
             if a["storage"] != "referenced":
                 continue
-            rows = self.refs_rows(m, a["array"])
-            pq.write_table(
-                pa.Table.from_pylist(rows, schema=refs_schema(len(a["shape"]))),
-                os.path.join(outdir, f"refs_{a['array']}.parquet"),
-            )
+            # a fragment at a time, so memory is bounded by the largest
+            # fragment, not the table (Bluelink salt is 37.5 million rows)
+            schema = refs_schema(len(a["shape"]))
+            with pq.ParquetWriter(os.path.join(outdir, f"refs_{a['array']}.parquet"), schema) as w:
+                frags = self.frags(m, a["array"])
+                for f in frags:
+                    t = pq.read_table(io.BytesIO(self.o.get(f["path"])))
+                    w.write_table(t.select(schema.names).cast(schema))
+                if not frags:
+                    w.write_table(schema.empty_table())
         return m["version"]
 
     def reachable(self, versions):
