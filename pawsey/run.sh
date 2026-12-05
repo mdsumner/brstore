@@ -22,6 +22,11 @@
 #                                            # a selection points at, each range
 #                                            # once, into the store, and time it
 #                                            # (args go to materialize.py)
+#   bash pawsey/run.sh copy [args]     # only: after "real", copy that store to
+#                                            # Acacia, materialize a selection
+#                                            # into it there, check bytes, export
+#                                            # flat; timed (args: bulkcopy.py,
+#                                            # e.g. --route setonix-j8 --jobs 8)
 #   bash pawsey/run.sh real <flat>     # only: replay a real flat refs store
 #                                            # as a history, local. <flat> is a
 #                                            # directory or https URL holding
@@ -61,7 +66,7 @@ RUN=$(date -u +%Y%m%dT%H%M%SZ)
 export BR_S3=${BR_S3_ROOT:-s3://aad-derived/raad-scratch/brstore-test}/$RUN
 export BR_WORK=${BR_WORK:-${MYSCRATCH:-$PWD}/brstore-work}
 export BR_MODE=${1:-all} BR_EXPORT=${2:-} BR_PIXEL_ARGS=
-if [ "$BR_MODE" = pixels ] || [ "$BR_MODE" = bottom ] || [ "$BR_MODE" = levels ] || [ "$BR_MODE" = materialize ]; then BR_PIXEL_ARGS="${*:2}"; BR_EXPORT=; fi
+if [ "$BR_MODE" = pixels ] || [ "$BR_MODE" = bottom ] || [ "$BR_MODE" = levels ] || [ "$BR_MODE" = materialize ] || [ "$BR_MODE" = copy ]; then BR_PIXEL_ARGS="${*:2}"; BR_EXPORT=; fi
 export BR_PIXEL_ARGS
 mkdir -p "$BR_WORK"
 [ "$BR_MODE" != all ] || [ -d "$BR_WORK/fixtures" ] || git clone -q --depth 1 https://github.com/wxylib/fixtures "$BR_WORK/fixtures"
@@ -90,7 +95,7 @@ exec $RUNNER bash -c '
     chmod +x "$TMPDIR/brbin/python"; export PATH=$TMPDIR/brbin:$PATH; BR_PYTHON=python
     python -c "import sys; sys.exit(sys.version_info < (3, 9))" || {
       echo "run.sh: $BR_PYTHON is $(python --version 2>&1); Python 3.9 or later is needed (set BR_PYTHON)"; exit 1; }
-    need="pyarrow duckdb numcodecs numpy h5py"; [ "$BR_MODE" = zarr ] && need="$need xarray zarr fsspec obstore"
+    need="pyarrow duckdb numcodecs numpy h5py"; [ "$BR_MODE" = zarr ] && need="$need xarray zarr fsspec obstore"; [ "$BR_MODE" = copy ] && need="$need obstore"
     miss=; for p in $need; do
       timeout 120 "$BR_PYTHON" -c "import $p" 2>/dev/null || miss="$miss $p"
     done
@@ -117,6 +122,11 @@ exec $RUNNER bash -c '
   fi
   if [ "$BR_MODE" = materialize ]; then
     step "the bytes a selection points at, fetched once each into the replayed store" python materialize.py "$BR_WORK/real/real-store" $BR_PIXEL_ARGS
+    [ $fail = 0 ] && echo "PASSED" || echo "FAILED: send the output back"; exit $fail
+  fi
+  if [ "$BR_MODE" = copy ]; then
+    # credentials: AWS_* if set, else read from the rclone config by bulkcopy.py (never printed)
+    step "a selection copied to Acacia, timed: seed, copy, verify, flat ($BR_S3)" python bulkcopy.py "$BR_WORK/real/real-store" "$BR_S3" --out "$BR_WORK/bulkcopy-$(date -u +%Y%m%dT%H%M%SZ).json" $BR_PIXEL_ARGS
     [ $fail = 0 ] && echo "PASSED" || echo "FAILED: send the output back"; exit $fail
   fi
   if [ "$BR_MODE" = levels ]; then
