@@ -47,9 +47,14 @@ import brstore
 import materialize as M
 
 
+def key_print(key):
+    """8 hex characters of the key's sha256: compare across machines without showing it."""
+    return hashlib.sha256(key.encode()).hexdigest()[:8]
+
+
 def aws_from_rclone():
     if os.environ.get("AWS_ACCESS_KEY_ID"):
-        return "environment"
+        return f"AWS_ACCESS_KEY_ID from the environment (sha256 {key_print(os.environ['AWS_ACCESS_KEY_ID'])})"
     remote = os.environ.get("RCLONE_REMOTE", "pawsey1197").rstrip(":")
     path = os.environ.get("RCLONE_CONFIG") or os.path.expanduser("~/.config/rclone/rclone.conf")
     cp = configparser.ConfigParser(interpolation=None)
@@ -63,7 +68,7 @@ def aws_from_rclone():
     ep = os.environ.get("AWS_ENDPOINT_URL") or sec.get("endpoint", "https://projects.pawsey.org.au")
     os.environ["AWS_ENDPOINT_URL"] = ep if "://" in ep else "https://" + ep
     os.environ.setdefault("AWS_REGION", "us-east-1")
-    return f"rclone remote {remote}"
+    return f"rclone remote {remote} in {path} (access_key_id sha256 {key_print(sec['access_key_id'])})"
 
 
 def seed(src_root, dest, jobs):
@@ -121,6 +126,7 @@ def main(argv=None):
     if not dest.startswith("s3://"):
         sys.exit("bulkcopy: dest must be s3://bucket/prefix")
     creds = aws_from_rclone()
+    print(f"[{A.route}] credentials: {creds}; endpoint {os.environ.get('AWS_ENDPOINT_URL')}", flush=True)
 
     try:
         cpus = len(os.sched_getaffinity(0))
