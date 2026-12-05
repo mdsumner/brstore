@@ -11,6 +11,11 @@
 #   bash nci/run.sh materialize [args] # after "real": copy the chunks of a
 #                                     # selection from /g/data into the store
 #                                     # and time it (args: materialize.py)
+#   bash nci/run.sh copy [args]       # after "real", in the copyq (the only
+#                                     # Gadi queue that reaches Acacia): copy
+#                                     # the store there and materialize a
+#                                     # selection from /g/data into it, timed
+#                                     # (args: bulkcopy.py; see nci/copyq.pbs)
 #   bash nci/run.sh pixels [args]     # login or compute node, no network:
 #                                     # read chunks through that store with the
 #                                     # paths as stored (/g/data/...), so the
@@ -36,6 +41,10 @@ python -c "import duckdb" 2>/dev/null || {
   echo "nci/run.sh: installing duckdb into $PYDIR (once; needs the network, so do this on a login node)"
   mkdir -p "$PYDIR" && python -m pip install -q --target "$PYDIR" --no-deps duckdb
 }
+[ "${1:-}" != copy ] || python -c "import obstore" 2>/dev/null || {
+  echo "nci/run.sh: installing obstore into $PYDIR (once; for copy, which writes to Acacia; on a login node)"
+  mkdir -p "$PYDIR" && python -m pip install -q --target "$PYDIR" --no-deps obstore
+}
 mode=${1:-pixels}; [ $# -gt 0 ] && shift
-{ [ "$mode" = pixels ] || [ "$mode" = bottom ] || [ "$mode" = levels ] || [ "$mode" = materialize ]; } && set -- --target none "$@"
+{ [ "$mode" = pixels ] || [ "$mode" = bottom ] || [ "$mode" = levels ] || [ "$mode" = materialize ] || [ "$mode" = copy ]; } && set -- --target none "$@"
 exec env BR_NATIVE=1 BR_PYTHON=python bash "$HERE/pawsey/run.sh" "$mode" "$@"

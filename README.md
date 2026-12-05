@@ -50,6 +50,7 @@ Nothing is ever overwritten.
 | `levels_check.py` | that chain on the same fixture, against means computed from the netCDF library's own read |
 | `materialize.py` | bring the bytes a virtual store points at into the store: planned from the rows, each distinct range fetched once, neighbours joined, rows rewritten to packs; or on first read, then kept (`Keeper`) |
 | `materialize_check.py` | that on the same fixture behind a counting HTTP server, against one request a chunk row |
+| `bulkcopy.py` | a selection's bytes copied onto Acacia in timed phases (seed the store, materialize, check bytes, export flat), the same on Gadi (copyq, `/g/data` in place) and Setonix (THREDDS); see `docs/bulk-copy-compare.md` |
 | `pawsey/run.sh` | one command for Setonix: the object-storage probe on Acacia, the walk with the store on Acacia, a GDAL read |
 | `pawsey/pixels.py` | chunks read through a committed version, compared with the source files' own blocks |
 | `nci/run.sh` | the replay and the pixel check on NCI Gadi, reading `/g/data` sources in place |

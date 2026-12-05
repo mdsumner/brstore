@@ -1,0 +1,25 @@
+#!/bin/bash
+# Route (a) of the copy comparison: in place on NCI Gadi. Sources are read
+# from /g/data, and the store is written to Acacia, which only the copyq
+# (one CPU) reaches. Submit from the brstore checkout, after
+# "bash nci/run.sh real <flat url>" on a login node has made the replay
+# and installed duckdb and obstore:
+#
+#   qsub -v BULK_ARGS="--route gadi-copyq-j1 --jobs 1 --last 8" nci/copyq.pbs
+#
+# BULK_ARGS go to bulkcopy.py (--target none is added: paths as stored).
+# Credentials: AWS_* passed with -v, else your rclone config on Gadi must
+# hold the pawsey1197 remote (unencrypted); they are never printed.
+#PBS -q copyq
+#PBS -P jk72
+#PBS -l ncpus=1
+#PBS -l mem=8GB
+#PBS -l walltime=04:00:00
+#PBS -l storage=gdata/gb6+gdata/xp65+gdata/jk72+scratch/jk72
+#PBS -l wd
+#PBS -N brstore-copy
+set -eo pipefail
+cd "${PBS_O_WORKDIR:-.}"
+echo "copyq job ${PBS_JOBID:-none} on $(hostname), $(nproc) cpu(s) usable"
+# shellcheck disable=SC2086
+bash nci/run.sh copy ${BULK_ARGS:---route gadi-copyq-j1 --jobs 1}

@@ -46,3 +46,5 @@ jobs:
           python pawsey/probe.py s3://test/probe
           BRSTORE_ROOT=s3://test/walk python demo.py ../fixtures/mdimrefs work-s3
           BRSTORE_ROOT=s3://test/zarr python zarr_write_check.py work-zw-s3
+          python real_rows.py ../fixtures/mdimrefs/bluelink-synthetic work-bulk
+          python bulkcopy.py work-bulk/real-store s3://test/bulk --route ci --target fixture --base "$(cd ../fixtures/mdimrefs/bluelink-synthetic && pwd)" --jobs 4 --last 3
