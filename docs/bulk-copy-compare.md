@@ -139,3 +139,35 @@ versions still point at THREDDS.
 Not done: a source check at fetch time (If-Match on the source ETag), and
 overlapping a batch's PUT with the next batch's reads, which would help most
 on the one-CPU copyq.
+
+## Results, 2026-12-05
+
+Run by Michael, 05:37 to 06:07 UTC. Bluelink daily `salt`, the last 8 days
+(24,480 chunks, 1,160.9 MB), from version 61 of the replayed flat store,
+planned as 76 requests (16 MB at most each) and 4 commits on every route.
+Every run checked 24 of 24 sampled chunks equal to their source bytes. Raw
+numbers in `results/bulkcopy-2026-12-05.json`.
+
+| route | where | parallel reads | copy, s | MB/s | seed, s | flat, s |
+|---|---|---|---|---|---|---|
+| (a) in place | Gadi copyq, 1 CPU, `/g/data` | 1 | 42.5 | 27.1 | 13.6 | (out of memory) |
+| (b) from outside | Setonix login, THREDDS | 8 | 128.4 | 9.0 | 8.9 | 51.6 |
+| (c) from outside | Setonix login, THREDDS | 1 | 738.7 | 1.6 | 7.5 | 51.3 |
+
+- In place on one CPU is 3 times the external route at 8 parallel reads, and
+  17 times it at one. The copyq's single CPU is not the limit: it reads
+  `/g/data` locally and the time is mostly one PUT stream to Perth.
+- Over THREDDS, 8 reads at a time is 5.8 times one at a time. One 16 MB
+  request takes about 10 s from THREDDS alone.
+- The flat export failed on Gadi because `checkout` held all 37.5 million
+  rows as Python objects; it now writes a fragment at a time (PR 19). On
+  Setonix it took 51 s for 395 MB, the same on both runs.
+- One run each. (b) went before (c), so if THREDDS kept anything warm it
+  favoured (c), and the gap between them is if anything understated.
+
+For a sense of scale, at these rates (about 145 MB a day of salt, 12,265
+days, so about 1.8 TB): about 18 hours on the copyq, 2 to 3 days at 8
+THREDDS reads. Packs are committed every 256 MB and a rerun skips rows
+already in packs, so a run that hits the copyq's walltime resumes where it
+stopped. Not measured: more than one read at a time on the copyq, or a PUT
+overlapped with the next batch's reads.
