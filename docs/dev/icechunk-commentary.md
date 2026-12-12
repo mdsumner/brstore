@@ -50,6 +50,49 @@ about layering: put the chunk manifest in Zarr, expose manifests as plain
 tables, give the format its own home, and meet the OSGeo binary stack
 where R, QGIS and the GDAL CLI already live. Some of this is happening.
 
+## Short form
+
+A version for a post or a talk slide, with the argument in four steps.
+
+1. **kerchunk Parquet hinted at a table.** Its refs were plain Parquet:
+   byte ranges that anything reading Parquet could open. It was not yet a
+   database form. Rows are positional (the chunk index is implied by row
+   number), the layout is fsspec's, an update is a full rewrite, and there
+   are no checksums or versions.
+2. **Icechunk folded the idea into an engine.** It fixed those problems:
+   explicit chunk keys, transactions, checksums against changed sources,
+   history, splitting. It is imperfect but has good qualities. What it
+   lost was the part worth keeping: the refs are no longer something you
+   can hold. They live in flatbuffers manifests, reached through the
+   engine.
+3. **byterefs makes it a real table.** Explicit `dim_*` keys, `path`,
+   `offset`, `size`, `sources` with etags, and every format a projection
+   of the rows.
+4. **A small I/O scheme would open the crack.** It would give the table
+   back without touching Icechunk's format:
+   - *Import a table as a commit.* This half exists.
+     `set_virtual_refs_arr` (Python) takes an array path, a list of
+     locations and numpy arrays of offsets and lengths, zero-copy. That is
+     a byterefs fragment in all but name.
+   - *Export a snapshot's refs as a table.* This half is missing. It needs
+     Arrow out, with a documented schema: array path, chunk index columns,
+     location, offset, length, etag or last-modified, and an inline or
+     native flag. tabularberg's `ic_to_byterefs()` already does it in R,
+     so the ask is "upstream this, with a stable column schema".
+
+That is a feature request, not a spec negotiation. If it landed, the
+byterefs spec could carry an "Icechunk profile" mapping those columns,
+and the two would interoperate by acknowledged convention, with neither
+changing its format. In one paragraph:
+
+> kerchunk's Parquet refs were a plain table of byte ranges that anything
+> reading Parquet could open. Icechunk took that idea into an engine:
+> transactional, checksummed and fast, but the table is no longer
+> something you can hold. It is imperfect but has good qualities. A small
+> I/O scheme would give the table back without touching Icechunk's
+> format: export a snapshot's refs as a table, and import a table as a
+> commit. Half of that already exists.
+
 ## 1. What it is
 
 ### The specification
