@@ -32,6 +32,9 @@ tags/<name>.json          a name for a version
 
 Nothing is ever overwritten.
 
+Development documents (surveys and scoping notes, not decisions) are in
+[docs/dev/](docs/dev/).
+
 ## Files
 
 | File | What it is |
